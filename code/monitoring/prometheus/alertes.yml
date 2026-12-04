@@ -1,0 +1,45 @@
+# Règles d'alerte. Une règle = une condition (expr) qui doit rester vraie
+# pendant une durée (for) avant que l'alerte passe à l'état "firing".
+groups:
+  - name: disponibilite
+    rules:
+      - alert: ApiIndisponible
+        expr: up{job="api"} == 0
+        for: 1m
+        labels:
+          severite: critique
+        annotations:
+          resume: "L'API des ventes ne répond plus"
+          description: "Prometheus n'arrive plus à lire {{ $labels.instance }} depuis plus d'1 minute."
+
+      - alert: BaseVentesIndisponible
+        # pg_up vient de postgres-exporter : 0 = la base ne répond pas
+        expr: pg_up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severite: critique
+        annotations:
+          resume: "La base des ventes ne répond plus"
+          description: "postgres-exporter n'arrive plus à se connecter à PostgreSQL depuis plus d'1 minute."
+
+  - name: flux_de_donnees
+    rules:
+      - alert: TauxRejetEleve
+        # Même seuil que SEUIL_REJET dans airflow/dags/ventes/transform.py
+        expr: ventes_derniere_execution_taux_rejet > 0.05
+        for: 1m
+        labels:
+          severite: avertissement
+        annotations:
+          resume: "Trop de lignes rejetées au dernier chargement"
+          description: "{{ $value | humanizePercentage }} des lignes ont été rejetées (seuil : 5 %)."
+
+      - alert: DonneesPasFraiches
+        # Le DAG tourne une fois par jour : 26 h = 24 h + 2 h de marge
+        expr: time() - ventes_dernier_succes_timestamp_secondes > 26 * 3600
+        for: 1m
+        labels:
+          severite: avertissement
+        annotations:
+          resume: "Aucun chargement réussi depuis plus de 26 h"
+          description: "Dernier succès du DAG il y a {{ $value | humanizeDuration }}."

@@ -1,0 +1,24 @@
+# Configuration Prometheus : quoi surveiller, à quelle fréquence, avec quelles règles.
+global:
+  scrape_interval: 15s       # Prometheus lit les métriques toutes les 15 secondes
+  evaluation_interval: 15s   # et vérifie les règles d'alerte au même rythme
+
+rule_files:
+  - /etc/prometheus/alertes.yml
+
+scrape_configs:
+  # Cible 1 : notre API (métriques techniques + métier)
+  - job_name: api
+    static_configs:
+      - targets: ["api:8000"]
+
+  # Cible 2 : l'exporter qui traduit l'état de PostgreSQL en métriques
+  # (le nom doit correspondre au conteneur créé par Terraform)
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  # Cible 3 : Prometheus se surveille lui-même
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
